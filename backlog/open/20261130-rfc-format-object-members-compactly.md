@@ -7,7 +7,7 @@
 its own without leaving the object callback. Nothing that works today changes:
 the new methods only add a way to reach settings the callback could not reach
 before, and every existing call site keeps its current meaning. This answers
-[20261130-feedback-172718](20261130-feedback-172718.md).
+[20261130-feedback-172718](../closed/20261130-feedback-172718.md).
 
 ## Motivation
 
