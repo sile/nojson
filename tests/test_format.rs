@@ -143,6 +143,59 @@ fn object() {
 }
 
 #[test]
+fn member_value_does_not_leak_indent_size() {
+    assert_eq!(
+        format!(
+            "\n{}",
+            nojson::json(|f| {
+                f.set_indent_size(2);
+                f.set_spacing(true);
+                f.object(|f| {
+                    f.member("name", "cat")?;
+                    f.member(
+                        "classes",
+                        nojson::json(|f| {
+                            f.set_indent_size(0);
+                            f.value(["body", "tail"])
+                        }),
+                    )?;
+                    f.member("pixels", ["⬛⬜"])
+                })
+            })
+        ),
+        r#"
+{
+  "name": "cat",
+  "classes": ["body", "tail"],
+  "pixels": [
+    "⬛⬜"
+  ]
+}"#
+    );
+}
+
+#[test]
+fn member_value_does_not_leak_spacing() {
+    assert_eq!(
+        nojson::json(|f| {
+            f.set_spacing(false);
+            f.object(|f| {
+                f.member(
+                    "a",
+                    nojson::json(|f| {
+                        f.set_spacing(true);
+                        f.value([1, 2])
+                    }),
+                )?;
+                f.member("b", [3, 4])
+            })
+        })
+        .to_string(),
+        r#"{"a":[1, 2],"b":[3,4]}"#
+    );
+}
+
+#[test]
 fn raw_json() {
     let text = r#"[ {"user": {"name": "John", "age": 30}, "count": 42} ]"#;
     let json = nojson::RawJson::parse(text).expect("bug");

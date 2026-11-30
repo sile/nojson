@@ -487,7 +487,11 @@ impl JsonObjectFormatter<'_, '_, '_> {
         if self.fmt.spacing {
             write!(self.fmt.inner, " ")?;
         }
+        let indent_size = self.fmt.indent_size;
+        let spacing = self.fmt.spacing;
         self.fmt.value(value)?;
+        self.fmt.indent_size = indent_size;
+        self.fmt.spacing = spacing;
         self.empty = false;
         Ok(())
     }
