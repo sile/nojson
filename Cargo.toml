@@ -5,10 +5,10 @@ edition = "2024"
 rust-version = "1.88"
 license = "MIT"
 description = "A flexible JSON library with no dependencies, no macros, no unsafe and optional no_std support"
-homepage = "https://github.com/sile/nojson"
 repository = "https://github.com/sile/nojson"
 readme = "README.md"
 categories = ["encoding", "no-std", "parser-implementations"]
+include = ["/Cargo.toml", "/LICENSE*", "/README.md", "/examples/**/*.rs", "/skills/**/*", "/src/**/*.rs", "/tests/**/*.rs"]
 
 [features]
 default = ["std"]
