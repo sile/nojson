@@ -149,4 +149,14 @@ practice, it is a question about the crate doc, not about this method.
 
 ## Outcome
 
-<!-- NOKORI_TODO: outcome -->
+Accepted and implemented as designed in #55
+(https://github.com/sile/nojson/pull/55), with one addition the design did not
+plan for: the example calls `set_spacing(true)`, because the module's default
+spacing is `false` and the output shown is the spaced style the rest of the
+doc examples use. The open question about `set_spacing()` settled on the
+"sentence, not a second example" branch -- it is a call inside the one
+example, not a section of its own.
+
+All three open questions closed as expected. The output is asserted and runs
+under `cargo test --doc`; `set_spacing()` got no example of its own; the
+`json(...).to_string()` difference is not mentioned.
