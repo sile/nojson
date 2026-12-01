@@ -151,25 +151,23 @@ fn member_value_does_not_leak_indent_size() {
                 f.set_indent_size(2);
                 f.set_spacing(true);
                 f.object(|f| {
-                    f.member("name", "cat")?;
+                    f.member("name", "Alice")?;
                     f.member(
-                        "classes",
+                        "tags",
                         nojson::json(|f| {
                             f.set_indent_size(0);
-                            f.value(["body", "tail"])
+                            f.value(["admin", "ops"])
                         }),
                     )?;
-                    f.member("pixels", ["⬛⬜"])
+                    f.member("active", true)
                 })
             })
         ),
         r#"
 {
-  "name": "cat",
-  "classes": ["body", "tail"],
-  "pixels": [
-    "⬛⬜"
-  ]
+  "name": "Alice",
+  "tags": ["admin", "ops"],
+  "active": true
 }"#
     );
 }

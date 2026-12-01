@@ -233,6 +233,41 @@ impl<'a, 'b> JsonFormatter<'a, 'b> {
     /// A large `size` — up to [`usize::MAX`] — will not cause the formatter
     /// itself to panic; extremely large values simply emit a correspondingly
     /// large amount of whitespace. Typical values are 2 or 4.
+    ///
+    /// # Examples
+    ///
+    /// A nested [`json()`](crate::json) call receives the formatter the outer
+    /// value is using, so it starts with the outer indent size and indentation
+    /// level, and overrides only what it sets. That is how one member gets a
+    /// layout of its own while the others keep the surrounding one:
+    ///
+    /// ```
+    /// let output = nojson::json(|f| {
+    ///     f.set_indent_size(2);
+    ///     f.set_spacing(true);
+    ///     f.object(|f| {
+    ///         f.member("name", "Alice")?;
+    ///         f.member("tags", nojson::json(|f| {
+    ///             f.set_indent_size(0);
+    ///             f.value(["admin", "ops"])
+    ///         }))?;
+    ///         f.member("active", true)
+    ///     })
+    /// });
+    /// assert_eq!(
+    ///     format!("\n{}", output),
+    ///     r#"
+    /// {
+    ///   "name": "Alice",
+    ///   "tags": ["admin", "ops"],
+    ///   "active": true
+    /// }"#
+    /// );
+    /// ```
+    ///
+    /// The member that follows the nested value is unaffected, because
+    /// [`JsonObjectFormatter::member()`] restores the settings around the value
+    /// it writes.
     pub fn set_indent_size(&mut self, size: usize) {
         self.indent_size = size;
     }
