@@ -87,3 +87,19 @@ returns. The restoration has to be in `element()` itself.
 
 Nothing public changes; the settings are restored the same way `member()`
 already does it.
+
+## Outcome
+
+Fixed in PR https://github.com/sile/nojson/pull/56, merged as commit `0268e15`.
+`JsonArrayFormatter::element()` now saves `indent_size` and `spacing` before
+writing the value and restores both afterwards, the way
+`JsonObjectFormatter::member()` does, so a value that changes the settings only
+changes its own output. `restore_settings()` also runs on the error path.
+
+An array of short rows now comes out as the report expected: each row stays on
+one line and the line break before the next row is kept. Three regression tests
+cover the two settings and the reported row layout
+(`element_value_does_not_leak_indent_size`,
+`element_value_does_not_leak_spacing`,
+`rows_break_and_each_row_stays_on_one_line`). The fix matches what the notes
+above expected: it is in `element()` itself and adds no public API.
