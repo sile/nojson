@@ -194,6 +194,97 @@ fn member_value_does_not_leak_spacing() {
 }
 
 #[test]
+fn element_value_does_not_leak_indent_size() {
+    // A value that sets `indent_size` lays out only its own contents; the
+    // array that holds it still decides where each element starts.
+    assert_eq!(
+        format!(
+            "\n{}",
+            nojson::json(|f| {
+                f.set_indent_size(2);
+                f.set_spacing(true);
+                f.value([
+                    &vec![1] as &dyn nojson::DisplayJson,
+                    &nojson::json(|f| {
+                        f.set_indent_size(4);
+                        f.value(vec![2, 3])
+                    }),
+                    &vec![4] as &dyn nojson::DisplayJson,
+                ])
+            })
+        ),
+        r#"
+[
+  [
+    1
+  ],
+  [
+        2,
+        3
+    ],
+  [
+    4
+  ]
+]"#
+    );
+}
+
+#[test]
+fn element_value_does_not_leak_spacing() {
+    assert_eq!(
+        nojson::json(|f| {
+            f.set_spacing(false);
+            f.value([
+                &nojson::json(|f| {
+                    f.set_spacing(true);
+                    f.value([1, 2])
+                }) as &dyn nojson::DisplayJson,
+                &nojson::json(|f| f.value([3, 4])),
+            ])
+        })
+        .to_string(),
+        "[[1, 2],[3,4]]"
+    );
+}
+
+#[test]
+fn rows_break_and_each_row_stays_on_one_line() {
+    // Regression test for the report this feature came from: an array of
+    // short rows, broken after each row, with every row on a single line.
+    let rows = [["a", "b"], ["c", "d"]];
+    let output = nojson::json(|f| {
+        f.set_indent_size(2);
+        f.set_spacing(true);
+        f.object(|f| {
+            f.member(
+                "rows",
+                nojson::array(|f| {
+                    for row in &rows {
+                        f.element(nojson::json(|f| {
+                            f.set_indent_size(0);
+                            f.value(row)
+                        }))?;
+                    }
+                    Ok(())
+                }),
+            )?;
+            f.member("after", 1)
+        })
+    });
+    assert_eq!(
+        format!("\n{}", output),
+        r#"
+{
+  "rows": [
+    ["a", "b"],
+    ["c", "d"]
+  ],
+  "after": 1
+}"#
+    );
+}
+
+#[test]
 fn raw_json() {
     let text = r#"[ {"user": {"name": "John", "age": 30}, "count": 42} ]"#;
     let json = nojson::RawJson::parse(text).expect("bug");

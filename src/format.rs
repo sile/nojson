@@ -2,6 +2,18 @@ use core::fmt::{Display, Write};
 
 use crate::DisplayJson;
 
+/// The layout settings carried by a formatter.
+///
+/// [`JsonFormatter::array()`], [`JsonFormatter::object()`] and
+/// [`JsonObjectFormatter::member()`] save a copy of this struct around the
+/// value they write and restore it afterwards, so that a value given a layout
+/// of its own cannot change the layout of what follows it.
+#[derive(Clone, Copy)]
+struct Settings {
+    indent_size: usize,
+    spacing: bool,
+}
+
 /// A formatter for JSON values that controls the layout and formatting of the output.
 ///
 /// [`JsonFormatter`] wraps the [`core::fmt::Formatter`] and provides methods specifically designed
@@ -122,18 +134,17 @@ impl<'a, 'b> JsonFormatter<'a, 'b> {
     {
         write!(self.inner, "[")?;
 
-        let indent_size = self.indent_size;
-        let spacing = self.spacing;
+        let settings = self.settings();
         self.level += 1;
         let mut array = JsonArrayFormatter {
             fmt: self,
             empty: true,
         };
-        f(&mut array)?;
+        let result = f(&mut array);
         let empty = array.empty;
         self.level -= 1;
-        self.indent_size = indent_size;
-        self.spacing = spacing;
+        self.restore_settings(settings);
+        result?;
 
         if !empty {
             self.indent()?;
@@ -176,18 +187,17 @@ impl<'a, 'b> JsonFormatter<'a, 'b> {
     {
         write!(self.inner, "{{")?;
 
-        let indent_size = self.indent_size;
-        let spacing = self.spacing;
+        let settings = self.settings();
         self.level += 1;
         let mut object = JsonObjectFormatter {
             fmt: self,
             empty: true,
         };
-        f(&mut object)?;
+        let result = f(&mut object);
         let empty = object.empty;
         self.level -= 1;
-        self.indent_size = indent_size;
-        self.spacing = spacing;
+        self.restore_settings(settings);
+        result?;
 
         if !empty {
             if self.indent_size > 0 {
@@ -230,6 +240,15 @@ impl<'a, 'b> JsonFormatter<'a, 'b> {
     ///
     /// Note that this setting only affects the current and higher indentation levels.
     ///
+    /// The setting decides two things at once: where a value's own lines are
+    /// indented, and whether the value is laid out over several lines at all.
+    /// An indent size of `0` therefore means "one line", not "a line of its
+    /// own with no indentation". The parent does not remember the setting
+    /// while the value is written: an array element or object member is
+    /// indented by the enclosing container where it sits, and the value only
+    /// lays out what is inside it. That is what lets one value be written on
+    /// one line while its siblings keep their own lines.
+    ///
     /// A large `size` — up to [`usize::MAX`] — will not cause the formatter
     /// itself to panic; extremely large values simply emit a correspondingly
     /// large amount of whitespace. Typical values are 2 or 4.
@@ -266,8 +285,41 @@ impl<'a, 'b> JsonFormatter<'a, 'b> {
     /// ```
     ///
     /// The member that follows the nested value is unaffected, because
-    /// [`JsonObjectFormatter::member()`] restores the settings around the value
-    /// it writes.
+    /// `member()` restores the settings around the value it writes. The array
+    /// side works the same way, so an array of arrays can break after each row
+    /// while every row stays on one line:
+    ///
+    /// ```
+    /// let output = nojson::json(|f| {
+    ///     f.set_indent_size(2);
+    ///     f.set_spacing(true);
+    ///     f.object(|f| {
+    ///         f.member("rows", nojson::json(|f| {
+    ///             f.array(|f| {
+    ///                 for row in [["a", "b"], ["c", "d"]] {
+    ///                     f.element(nojson::json(|f| {
+    ///                         f.set_indent_size(0);
+    ///                         f.value(row)
+    ///                     }))?;
+    ///                 }
+    ///                 Ok(())
+    ///             })
+    ///         }))?;
+    ///         f.member("after", 1)
+    ///     })
+    /// });
+    /// assert_eq!(
+    ///     format!("\n{}", output),
+    ///     r#"
+    /// {
+    ///   "rows": [
+    ///     ["a", "b"],
+    ///     ["c", "d"]
+    ///   ],
+    ///   "after": 1
+    /// }"#
+    /// );
+    /// ```
     pub fn set_indent_size(&mut self, size: usize) {
         self.indent_size = size;
     }
@@ -282,6 +334,18 @@ impl<'a, 'b> JsonFormatter<'a, 'b> {
     /// Note that this setting only affects the current and higher indentation levels.
     pub fn set_spacing(&mut self, enable: bool) {
         self.spacing = enable;
+    }
+
+    fn settings(&self) -> Settings {
+        Settings {
+            indent_size: self.indent_size,
+            spacing: self.spacing,
+        }
+    }
+
+    fn restore_settings(&mut self, settings: Settings) {
+        self.indent_size = settings.indent_size;
+        self.spacing = settings.spacing;
     }
 
     fn indent(&mut self) -> core::fmt::Result {
@@ -417,7 +481,10 @@ impl JsonArrayFormatter<'_, '_, '_> {
             }
         }
         self.fmt.indent()?;
-        self.fmt.value(element)?;
+        let settings = self.fmt.settings();
+        let result = self.fmt.value(element);
+        self.fmt.restore_settings(settings);
+        result?;
         self.empty = false;
         Ok(())
     }
@@ -522,11 +589,10 @@ impl JsonObjectFormatter<'_, '_, '_> {
         if self.fmt.spacing {
             write!(self.fmt.inner, " ")?;
         }
-        let indent_size = self.fmt.indent_size;
-        let spacing = self.fmt.spacing;
-        self.fmt.value(value)?;
-        self.fmt.indent_size = indent_size;
-        self.fmt.spacing = spacing;
+        let settings = self.fmt.settings();
+        let result = self.fmt.value(value);
+        self.fmt.restore_settings(settings);
+        result?;
         self.empty = false;
         Ok(())
     }
