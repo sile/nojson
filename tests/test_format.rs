@@ -196,7 +196,11 @@ fn member_value_does_not_leak_spacing() {
 #[test]
 fn element_value_does_not_leak_indent_size() {
     // A value that sets `indent_size` lays out only its own contents; the
-    // array that holds it still decides where each element starts.
+    // array that holds it still decides where each element starts, so the
+    // `indent_size(4)` value is indented and closed at its own 4, while its
+    // opening `[` stays at the parent's 2. The two are deliberately allowed
+    // to differ here: the element opened its own array before switching to 4,
+    // so it is not expected to look like the surrounding 2-space layout.
     assert_eq!(
         format!(
             "\n{}",
